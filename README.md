@@ -14,6 +14,19 @@
 
 The Pages link works after the workflow has successfully deployed a report.
 
+## Software used and installation
+
+| Software | What it does here | Install |
+| --- | --- | --- |
+| Java 21 JDK | Runs Maven, JMeter, and the temporary ActiveMQ broker. | Install a JDK from [Eclipse Temurin](https://adoptium.net/temurin/releases/), set `JAVA_HOME`, and add its `bin` folder to `PATH`. |
+| Apache Maven 3.9+ | Builds the project, downloads JMeter and its plugin, and manages the local broker lifecycle. | Follow the [Maven installation guide](https://maven.apache.org/install.html), add Maven's `bin` folder to `PATH`, then verify with `mvn -version`. |
+| Apache JMeter 5.6.3 | Executes the MQTT test plans and generates dashboard results. | Maven downloads it during the first build. For optional GUI use, download it from the [JMeter site](https://jmeter.apache.org/download_jmeter.cgi) and install the XMeter plugin as described under [JMeter GUI](#jmeter-gui). |
+| Apache Ant (optional) | Generates the additional detailed HTML sample reports from JTL results. | Install from the [Ant site](https://ant.apache.org/bindownload.cgi) and add its `bin` folder to `PATH`; verify with `ant -version`. |
+
+Install Java and Maven first, open a new terminal, and confirm `java -version`
+and `mvn -version` work. Then run `mvn clean verify` from this project directory.
+You do not need a separate JMeter install for Maven test runs.
+
 ## MQTT for beginners
 
 MQTT is a lightweight messaging protocol often used by IoT devices and
