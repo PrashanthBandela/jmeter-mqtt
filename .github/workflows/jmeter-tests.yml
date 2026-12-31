@@ -1,0 +1,169 @@
+name: JMeter tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      broker:
+        description: MQTT broker to test
+        type: choice
+        options:
+          - local
+          - public
+        default: local
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  jmeter-tests-and-dashboard:
+    name: Run JMeter plans and prepare reports
+    runs-on: ubuntu-latest
+    outputs:
+      pages_upload: ${{ steps.pages.outcome }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Install Apache Ant
+        run: sudo apt-get update && sudo apt-get install -y ant
+      - name: Run selected JMeter plan
+        id: jmeter-tests
+        env:
+          BROKER: ${{ inputs.broker }}
+        run: |
+          case "$BROKER" in
+            local) mvn --batch-mode --no-transfer-progress clean verify ;;
+            public) mvn --batch-mode --no-transfer-progress -Ppublic clean verify ;;
+            *) echo "Unsupported broker: $BROKER" >&2; exit 1 ;;
+          esac
+      # Use the XML JTL files written by the test plans, even after test failures.
+      - name: Generate Ant HTML reports from JTL results
+        if: ${{ always() && !cancelled() && steps.jmeter-tests.outcome != 'skipped' }}
+        run: |
+          shopt -s nullglob
+          results=(target/jmeter/bin/*.jtl)
+          if (( ${#results[@]} == 0 )); then
+            echo "No XML JTL results were generated." >&2
+            exit 1
+          fi
+          mkdir -p target/jmeter/ant-reports
+          cp report/build.xml report/jmeter-results-detail-report_21.xsl report/*.jar report/*.png target/jmeter/ant-reports/
+          cp "${results[@]}" target/jmeter/ant-reports/
+          cd target/jmeter/ant-reports
+          for result in *.jtl; do
+            ant "-Dtest=${result%.jtl}"
+          done
+      # Keep the existing dashboards and link the separate Ant reports.
+      - name: Prepare report index
+        id: prepare
+        if: ${{ always() && !cancelled() }}
+        run: |
+          python - <<'PY'
+          import html
+          import re
+          import shutil
+          from pathlib import Path
+          from string import Template
+          from urllib.parse import quote
+
+          dashboards = Path("target/jmeter/reports")
+          ant_reports = Path("target/jmeter/ant-reports")
+          dashboard_files = sorted(p for p in dashboards.glob("*/index.html") if p.is_file())
+          ant_files = sorted(p for p in ant_reports.glob("*.html") if p.is_file())
+          if not dashboard_files and not ant_files:
+              raise SystemExit("No JMeter dashboards or Ant reports were generated.")
+          site = Path("site")
+          site.mkdir()
+          if dashboard_files:
+              shutil.copytree(dashboards, site, dirs_exist_ok=True)
+          if ant_files:
+              shutil.copytree(ant_reports, site / "ant-reports",
+                              ignore=shutil.ignore_patterns("*.jar", "*.jtl", "*.xml", "*.xsl"))
+
+          # Add navigation only to the published copies, not standalone artifacts.
+          report_pages = [page for dashboard in dashboard_files
+                          for page in (site / dashboard.parent.name).rglob("*.html")]
+          report_pages.extend(site / "ant-reports" / report.name for report in ant_files)
+          for page in report_pages:
+              content = page.read_text(encoding="utf-8")
+              body = re.search(r"<body(?:\s[^>]*)?>", content, flags=re.IGNORECASE)
+              if body is None:
+                  raise SystemExit(f"Cannot add report navigation: {page} has no body element.")
+              href = "../" * len(page.parent.relative_to(site).parts) + "index.html"
+              link = (
+                  f'<a href="{href}" style="position:fixed;right:16px;bottom:16px;'
+                  'z-index:10000;padding:10px 16px;border:1px solid #fff;'
+                  'border-radius:8px;background:#173650;color:#fff;'
+                  'font:600 14px/1.4 Arial,sans-serif;text-decoration:none;'
+                  'box-shadow:0 4px 14px rgba(0,0,0,.25)">'
+                  '&larr; Back to reports</a>'
+              )
+              page.write_text(content[:body.end()] + link + content[body.end():], encoding="utf-8")
+
+          def cards(files, kind):
+              if not files:
+                  return f'<p class="empty">No {kind} reports were generated for this run.</p>'
+              result = []
+              for file in files:
+                  name = file.parent.name if kind == "dashboard" else file.stem
+                  title = html.escape(name.replace("_", " ").replace("-", " ").title())
+                  href = (f'{quote(file.parent.name, safe="")}/index.html' if kind == "dashboard"
+                          else f'ant-reports/{quote(file.name, safe="")}')
+                  detail = "View performance dashboard" if kind == "dashboard" else "Explore sample results"
+                  icon = "JM" if kind == "dashboard" else "AT"
+                  result.append(
+                      f'<a class="report-link" href="{href}">'
+                      f'<span class="report-icon" aria-hidden="true">{icon}</span>'
+                      f'<span class="report-copy"><span class="report-name">{title}</span>'
+                      f'<span class="report-type">{detail}</span></span>'
+                      '<span class="arrow" aria-hidden="true">&rarr;</span></a>'
+                  )
+              return "\n".join(result)
+
+          template = Template(Path("report/index-template.html").read_text(encoding="utf-8"))
+          (site / "index.html").write_text(template.substitute(
+              dashboard_count=len(dashboard_files),
+              dashboard_cards=cards(dashboard_files, "dashboard"),
+              ant_count=len(ant_files),
+              ant_cards=cards(ant_files, "sample"),
+          ), encoding="utf-8")
+          PY
+      - name: Upload JMeter results
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: jmeter-results
+          path: target/jmeter/
+          if-no-files-found: warn
+      - name: Upload Pages artifact
+        id: pages
+        if: ${{ always() && !cancelled() && steps.prepare.outcome == 'success' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site/
+
+  # Reports can be published after test failure if they were generated.
+  deploy-jmeter-dashboards:
+    name: Deploy JMeter reports to GitHub Pages
+    needs: jmeter-tests-and-dashboard
+    if: ${{ always() && !cancelled() && needs.jmeter-tests-and-dashboard.outputs.pages_upload == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy JMeter reports to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
