@@ -10,9 +10,17 @@
   <a href="https://prashanthbandela.github.io/jmeter-mqtt/"><img alt="GitHub Pages report" src="https://img.shields.io/badge/GitHub%20Pages-Report-222?logo=github"></a>
 </p>
 
-## [VIEW THE LIVE JMETER DASHBOARDS](https://prashanthbandela.github.io/jmeter-mqtt/)
+<div align="center">
+
+### [View the live JMeter reports](https://prashanthbandela.github.io/jmeter-mqtt/)
+
+</div>
+
+---
 
 The Pages link works after the workflow has successfully deployed a report.
+
+---
 
 ## Software used and installation
 
@@ -26,6 +34,8 @@ The Pages link works after the workflow has successfully deployed a report.
 Install Java and Maven first, open a new terminal, and confirm `java -version`
 and `mvn -version` work. Then run `mvn clean verify` from this project directory.
 You do not need a separate JMeter install for Maven test runs.
+
+---
 
 ## MQTT for beginners
 
@@ -181,6 +191,8 @@ foreground broker with `Ctrl+C` when finished. This separately installed
 broker is independent of the temporary broker created by `mvn clean verify`;
 the Maven command still starts its own broker on a random port.
 
+---
+
 ## Architecture
 
 ### 1. Running the framework
@@ -287,6 +299,8 @@ the expected payload (including a newline added by XMeter's debug response).
 If a connection, message delivery or assertion fails, Maven reports a failed
 test. The local broker is stopped after the test.
 
+---
+
 ## Running
 
 Run these commands from the directory containing this `pom.xml` with Maven
@@ -331,6 +345,8 @@ The public profile needs outbound TCP port 8883.
 Maven fails on a failed sample or empty results. Check
 `target/jmeter/results/<plan>.csv` and `target/jmeter/logs/<plan>.jmx.log`
 before running `clean` again, where `<plan>` is `mqtt-local` or `mqtt-public`.
+
+---
 
 ## Sending and verifying a message
 
@@ -402,6 +418,8 @@ and review its response data and assertion failure details.
 The XML JTL also contains the captured payload and assertion results; the
 CSV results and native dashboard show sample success or failure.
 
+---
+
 ## Reports
 
 Maven also generates the native JMeter dashboard at
@@ -429,6 +447,8 @@ payloads, request/response data and failure details. GitHub Pages may be
 public, and workflow artifacts are accessible to repository users. Never
 publish credentials, sensitive data or private broker responses.
 
+---
+
 ## GitHub Actions
 
 Run [JMeter tests](.github/workflows/jmeter-tests.yml) manually from the
@@ -452,6 +472,8 @@ If the JMeter tests badge is broken because the GitHub repository is empty,
 commit and push the project to the default branch, then run the workflow from
 the Actions tab so the badge can show its status.
 
+---
+
 ## JMeter GUI
 
 For a standalone JMeter installation, install **MQTT Protocol Samplers**
@@ -460,6 +482,8 @@ either JMX. Alternatively, copy the `mqtt-xmeter-2.0.2-jar-with-dependencies.jar
 created in `target` by `mvn validate` to JMeter's `lib/ext` and restart.
 Install only one copy. Outside Maven the local plan expects a broker on
 `127.0.0.1:1883`; use `-Jmqtt.local.port=...` to select a different port.
+
+---
 
 ## GitLab CI
 
