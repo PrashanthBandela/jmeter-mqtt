@@ -316,13 +316,21 @@ publish credentials, sensitive data or private broker responses.
 ## GitHub Actions
 
 Run [JMeter tests](.github/workflows/jmeter-tests.yml) manually from the
-Actions tab and select `local` (default) or `public`. The workflow runs the
-selected plan, generates Ant reports from available XML results and uploads
-`jmeter-results`, including after a test failure. On the default branch it
-publishes available dashboards and Ant reports to GitHub Pages, even if the
-test failed. The latest run replaces the previous published report; missing
-report types are identified on the landing page. Enable **Settings → Pages →
-Source: GitHub Actions** before the first deployment.
+Actions tab. Every run tests **both local and public brokers** in independent
+parallel jobs; a failure in one does not cancel the other. Each job uploads
+its available results, even after a test failure.
+
+A single report job combines both brokers' results, generates Ant reports
+and uploads `jmeter-results`. On the default branch, it uploads one combined
+Pages artifact containing both brokers' available dashboards and sample
+reports. The artifact name includes the workflow run ID and attempt number;
+the deployment job uses that exact name to avoid ambiguous duplicate
+`github-pages` artifacts, including after reruns.
+
+The latest deployment replaces the previous published site. Reports can be
+published after test failures, and unavailable report types are identified
+on the landing page. Enable **Settings → Pages → Source: GitHub Actions**
+before the first deployment.
 
 If the JMeter tests badge is broken because the GitHub repository is empty,
 commit and push the project to the default branch, then run the workflow from

@@ -73,6 +73,28 @@ class ReportLandingTests(unittest.TestCase):
                              (self.root / "site" / "index.html").resolve())
         self.assertNotIn("Back to reports", (dashboard / "index.html").read_text(encoding="utf-8"))
 
+    def test_combines_local_and_public_reports_on_one_landing_page(self):
+        for broker in ("local", "public"):
+            name = "mqtt-" + broker
+            dashboard = self.root / "target" / "jmeter" / "reports" / name
+            dashboard.mkdir(parents=True)
+            (dashboard / "index.html").write_text("<html><body>dashboard</body></html>",
+                                                 encoding="utf-8")
+            ant = self.root / "target" / "jmeter" / "ant-reports"
+            ant.mkdir(parents=True, exist_ok=True)
+            (ant / (name + ".html")).write_text("<html><body>samples</body></html>",
+                                                encoding="utf-8")
+
+        result = self.prepare_site()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        parser = LinkParser()
+        parser.feed((self.root / "site" / "index.html").read_text(encoding="utf-8"))
+        self.assertEqual(set(parser.links), {
+            "mqtt-local/index.html", "mqtt-public/index.html",
+            "ant-reports/mqtt-local.html", "ant-reports/mqtt-public.html",
+        })
+        self.assertTrue(all((self.root / "site" / href).is_file() for href in parser.links))
+
     def test_handles_missing_report_type_and_no_reports(self):
         result = self.prepare_site()
         self.assertNotEqual(result.returncode, 0)

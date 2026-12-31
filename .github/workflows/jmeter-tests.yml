@@ -2,25 +2,18 @@ name: JMeter tests
 
 on:
   workflow_dispatch:
-    inputs:
-      broker:
-        description: MQTT broker to test
-        type: choice
-        options:
-          - local
-          - public
-        default: local
-        required: true
 
 permissions:
   contents: read
 
 jobs:
-  jmeter-tests-and-dashboard:
-    name: Run JMeter plans and prepare reports
+  jmeter-tests:
+    name: Run MQTT ${{ matrix.broker }} tests
     runs-on: ubuntu-latest
-    outputs:
-      pages_upload: ${{ steps.pages.outcome }}
+    strategy:
+      fail-fast: false
+      matrix:
+        broker: [local, public]
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -30,21 +23,50 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: Install Apache Ant
-        run: sudo apt-get update && sudo apt-get install -y ant
       - name: Run selected JMeter plan
-        id: jmeter-tests
         env:
-          BROKER: ${{ inputs.broker }}
+          BROKER: ${{ matrix.broker }}
         run: |
           case "$BROKER" in
             local) mvn --batch-mode --no-transfer-progress clean verify ;;
             public) mvn --batch-mode --no-transfer-progress -Ppublic clean verify ;;
             *) echo "Unsupported broker: $BROKER" >&2; exit 1 ;;
           esac
+      - name: Upload broker results
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: mqtt-results-${{ matrix.broker }}
+          overwrite: true
+          path: |
+            target/jmeter/results/
+            target/jmeter/logs/
+            target/jmeter/reports/
+            target/jmeter/bin/*.jtl
+          if-no-files-found: warn
+
+  jmeter-tests-and-dashboard:
+    name: Combine MQTT reports
+    needs: jmeter-tests
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    outputs:
+      pages_upload: ${{ steps.pages.outcome }}
+      pages_artifact: mqtt-pages-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Download both brokers' results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: mqtt-results-*
+          merge-multiple: true
+          path: target/jmeter/
+      - name: Install Apache Ant
+        run: sudo apt-get update && sudo apt-get install -y ant
       # Use the XML JTL files written by the test plans, even after test failures.
       - name: Generate Ant HTML reports from JTL results
-        if: ${{ always() && !cancelled() && steps.jmeter-tests.outcome != 'skipped' }}
+        if: ${{ !cancelled() }}
         run: |
           shopt -s nullglob
           results=(target/jmeter/bin/*.jtl)
@@ -139,6 +161,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: jmeter-results
+          overwrite: true
           path: target/jmeter/
           if-no-files-found: warn
       - name: Upload Pages artifact
@@ -146,6 +169,7 @@ jobs:
         if: ${{ always() && !cancelled() && steps.prepare.outcome == 'success' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         uses: actions/upload-pages-artifact@v4
         with:
+          name: mqtt-pages-${{ github.run_id }}-${{ github.run_attempt }}
           path: site/
 
   # Reports can be published after test failure if they were generated.
@@ -167,3 +191,5 @@ jobs:
       - name: Deploy JMeter reports to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ needs.jmeter-tests-and-dashboard.outputs.pages_artifact }}
