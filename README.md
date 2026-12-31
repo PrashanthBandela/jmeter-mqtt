@@ -48,6 +48,24 @@ For example, a temperature sensor could publish `22.5` to a
 receives the message from the broker. The publisher does not need to know
 which subscribers are listening.
 
+### Why are there two client IDs?
+
+Both the local and public tests create two separate MQTT connections:
+**Client 1 subscribes** and **Client 2 publishes**. Log entries such as
+`clientId='smoke_c2444d07ad814e518'` identify individual connections, not
+different brokers. Generated IDs change between runs; use the JMeter thread
+and sampler names to distinguish the subscriber from the publisher.
+
+The test checks the complete path: **publisher → broker → subscriber →
+payload assertion**. MQTT permits one client to publish and subscribe, but
+two clients simulate communication between separate devices.
+
+Each simultaneously connected client must have a unique ID on the same
+broker. If a second client connects successfully with an ID already in use,
+the broker disconnects the existing client. Distinct generated IDs avoid
+that collision. Client IDs identify connections; the shared topic
+`smoke/<runId>` determines where the message is delivered.
+
 ### Local and public brokers
 
 - **Local ActiveMQ broker:** Maven starts a temporary, in-memory broker on
@@ -298,6 +316,75 @@ The public profile needs outbound TCP port 8883.
 Maven fails on a failed sample or empty results. Check
 `target/jmeter/results/<plan>.csv` and `target/jmeter/logs/<plan>.jmx.log`
 before running `clean` again, where `<plan>` is `mqtt-local` or `mqtt-public`.
+
+## Sending and verifying a message
+
+The local and public plans use the same message format and verification.
+JMeter generates a shared `runId` for the plan using `${__UUID}`. This value
+is different from the individual clients' connection IDs.
+
+### Sample message body
+
+For an example `runId` of `27488d89-d479-4791-a96e-936aa38e283b`:
+
+| Field | Example |
+| --- | --- |
+| Topic | `smoke/27488d89-d479-4791-a96e-936aa38e283b` |
+| Published payload | `ping-27488d89-d479-4791-a96e-936aa38e283b` |
+| Format | Plain text, not JSON |
+| QoS | 1 (at least once) |
+| Retained | No |
+
+Client 2's **MQTT Pub sampler** sends the following message body:
+
+```text
+ping-27488d89-d479-4791-a96e-936aa38e283b
+```
+
+In the JMX, `mqtt.topic_name` is `smoke/${runId}` and
+`mqtt.message_to_sent` is `ping-${runId}`. JMeter substitutes the actual
+run ID before publishing. The topic routes the message; it is not part of
+the payload.
+
+### How receipt is verified
+
+1. Client 1's **MQTT Sub sampler** subscribes to the same topic. Client 2
+   waits briefly to allow the subscription to register, then publishes.
+2. The broker forwards the message to Client 1. The subscriber collects
+   messages for five seconds locally or 15 seconds publicly.
+3. With `mqtt.debug_response=true`, XMeter records received payloads in the
+   subscriber's response data and appends a newline after each message.
+4. The **Received the published payload** Response Assertion compares the
+   entire response data with `ping-${runId}` followed by one newline. This
+   is an exact equality check, not a substring or regular-expression match.
+
+For the example above, the expected response data is shown below using
+`\n` to represent a single newline character, not a literal backslash and `n`:
+
+```text
+ping-27488d89-d479-4791-a96e-936aa38e283b\n
+```
+
+The publisher does **not** add this newline to the MQTT message; XMeter adds
+it when displaying the received payload. In the JMX assertion, `&#10;`
+represents that newline.
+
+| Subscriber response | Outcome |
+| --- | --- |
+| Expected payload plus one newline | Pass |
+| No message received during the collection window | Fail |
+| Different payload or another run's ID | Fail |
+| Multiple recorded messages, including duplicates | Fail: the combined response is not exactly the expected single message |
+
+QoS 1 allows duplicates, but this smoke test deliberately expects exactly one
+recorded payload. A successful publish alone is not proof of receipt: the
+subscriber's payload assertion is the end-to-end check. Any failed sample
+causes Maven's results check to fail the build.
+
+To inspect the evidence, open the Ant sample report, expand **MQTT Sub
+sampler**, and review its response data and assertion failure details.
+The XML JTL also contains the captured payload and assertion results; the
+CSV results and native dashboard show sample success or failure.
 
 ## Reports
 
