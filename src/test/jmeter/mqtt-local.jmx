@@ -24,7 +24,7 @@
         <intProp name="ThreadGroup.ramp_time">0</intProp>
       </ThreadGroup>
       <hashTree>
-        <net.xmeter.samplers.ConnectSampler guiclass="net.xmeter.gui.ConnectSamplerUI" testclass="net.xmeter.samplers.ConnectSampler" testname="MQTT Connect">
+        <net.xmeter.samplers.ConnectSampler guiclass="net.xmeter.gui.ConnectSamplerUI" testclass="net.xmeter.samplers.ConnectSampler" testname="Local MQTT Connect - Client ${__threadNum}">
           <stringProp name="mqtt.server">127.0.0.1</stringProp>
           <stringProp name="mqtt.port">${__P(mqtt.local.port,1883)}</stringProp>
           <stringProp name="mqtt.protocol">TCP</stringProp>
@@ -48,7 +48,7 @@
           <hashTree/>
           <GenericController guiclass="LogicControllerGui" testclass="GenericController" testname="Client 1"/>
           <hashTree>
-            <net.xmeter.samplers.SubSampler guiclass="net.xmeter.gui.SubSamplerUI" testclass="net.xmeter.samplers.SubSampler" testname="MQTT Sub sampler">
+            <net.xmeter.samplers.SubSampler guiclass="net.xmeter.gui.SubSamplerUI" testclass="net.xmeter.samplers.SubSampler" testname="Local MQTT Subscribe - Client 1 (Subscriber)">
               <stringProp name="mqtt.topic_name">smoke/${runId}</stringProp>
               <stringProp name="mqtt.qos_level">1</stringProp>
               <boolProp name="mqtt.add_timestamp">false</boolProp>
@@ -69,7 +69,7 @@
           </hashTree>
           <GenericController guiclass="LogicControllerGui" testclass="GenericController" testname="Client 2"/>
           <hashTree>
-            <net.xmeter.samplers.PubSampler guiclass="net.xmeter.gui.PubSamplerUI" testclass="net.xmeter.samplers.PubSampler" testname="MQTT Pub sampler">
+            <net.xmeter.samplers.PubSampler guiclass="net.xmeter.gui.PubSamplerUI" testclass="net.xmeter.samplers.PubSampler" testname="Local MQTT Publish - Client 2 (Publisher)">
               <stringProp name="mqtt.topic_name">smoke/${runId}</stringProp>
               <stringProp name="mqtt.qos_level">1</stringProp>
               <stringProp name="mqtt.message_type">String</stringProp>
@@ -85,7 +85,7 @@
             </hashTree>
           </hashTree>
         </hashTree>
-        <net.xmeter.samplers.DisConnectSampler guiclass="net.xmeter.gui.DisConnectSamplerUI" testclass="net.xmeter.samplers.DisConnectSampler" testname="MQTT DisConnect"/>
+        <net.xmeter.samplers.DisConnectSampler guiclass="net.xmeter.gui.DisConnectSamplerUI" testclass="net.xmeter.samplers.DisConnectSampler" testname="Local MQTT Disconnect - Client ${__threadNum}"/>
         <hashTree/>
       </hashTree>
       <ResultCollector guiclass="SimpleDataWriter" testclass="ResultCollector" testname="XML results" enabled="true">

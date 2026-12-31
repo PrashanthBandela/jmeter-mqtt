@@ -303,13 +303,28 @@ Each command runs only the selected plan from `src/test/jmeter`. Both plans
 use native XMeter samplers and two MQTT 3.1.1 clients with clean sessions:
 
 1. Both threads run **MQTT Connect** and meet at a Synchronizing Timer.
-2. Client 1 runs **MQTT Sub sampler** on `smoke/${runId}` at QoS 1. Client 2
-   waits briefly for the subscription, then runs **MQTT Pub sampler** to send
+2. Client 1 runs **MQTT Subscribe** on `smoke/${runId}` at QoS 1. Client 2
+   waits briefly for the subscription, then runs **MQTT Publish** to send
    one non-retained QoS 1 message. Each run uses a new UUID.
 3. A Response Assertion checks the exact payload, including the newline
    XMeter appends in debug mode. An empty subscription fails after the
    receive window (5 seconds locally, 15 seconds publicly).
-4. Both threads run **MQTT DisConnect**. Maven stops the local broker.
+4. Both threads run **MQTT Disconnect**. Maven stops the local broker.
+
+Sample names in the CSV, dashboard and Ant report identify the broker,
+operation and client. For the local plan, they are:
+
+| Sample name | Purpose |
+| --- | --- |
+| `Local MQTT Connect - Client 1` | Connect the subscriber to the broker. |
+| `Local MQTT Connect - Client 2` | Connect the publisher to the broker. |
+| `Local MQTT Subscribe - Client 1 (Subscriber)` | Receive the message and verify its payload. |
+| `Local MQTT Publish - Client 2 (Publisher)` | Send the message to the topic. |
+| `Local MQTT Disconnect - Client 1` | Close the subscriber's connection. |
+| `Local MQTT Disconnect - Client 2` | Close the publisher's connection. |
+
+The public plan uses the same labels with `Public` instead of `Local`.
+Client numbers in the connect and disconnect names are resolved at runtime.
 
 The public profile needs outbound TCP port 8883.
 
@@ -335,7 +350,7 @@ For an example `runId` of `27488d89-d479-4791-a96e-936aa38e283b`:
 | QoS | 1 (at least once) |
 | Retained | No |
 
-Client 2's **MQTT Pub sampler** sends the following message body:
+Client 2's **MQTT Publish** sampler sends the following message body:
 
 ```text
 ping-27488d89-d479-4791-a96e-936aa38e283b
@@ -348,7 +363,7 @@ the payload.
 
 ### How receipt is verified
 
-1. Client 1's **MQTT Sub sampler** subscribes to the same topic. Client 2
+1. Client 1's **MQTT Subscribe** sampler subscribes to the same topic. Client 2
    waits briefly to allow the subscription to register, then publishes.
 2. The broker forwards the message to Client 1. The subscriber collects
    messages for five seconds locally or 15 seconds publicly.
@@ -381,8 +396,9 @@ recorded payload. A successful publish alone is not proof of receipt: the
 subscriber's payload assertion is the end-to-end check. Any failed sample
 causes Maven's results check to fail the build.
 
-To inspect the evidence, open the Ant sample report, expand **MQTT Sub
-sampler**, and review its response data and assertion failure details.
+To inspect the evidence, open the Ant sample report, expand **Local MQTT
+Subscribe - Client 1 (Subscriber)** (or the corresponding **Public** sample),
+and review its response data and assertion failure details.
 The XML JTL also contains the captured payload and assertion results; the
 CSV results and native dashboard show sample success or failure.
 
