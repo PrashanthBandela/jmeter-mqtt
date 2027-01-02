@@ -6,13 +6,13 @@
   <img alt="Java 21" src="https://img.shields.io/badge/Java-21-orange">
   <img alt="JMeter 5.6.3" src="https://img.shields.io/badge/JMeter-5.6.3-blue">
   <img alt="Maven 3.9 or later" src="https://img.shields.io/badge/Build-Maven%203.9%2B-C71A36">
-  <a href="https://github.com/PrashanthBandela/jmeter-mqtt/actions/workflows/jmeter-tests.yml"><img alt="JMeter tests" src="https://github.com/PrashanthBandela/jmeter-mqtt/actions/workflows/jmeter-tests.yml/badge.svg"></a>
-  <a href="https://prashanthbandela.github.io/jmeter-mqtt/"><img alt="GitHub Pages report" src="https://img.shields.io/badge/GitHub%20Pages-Report-222?logo=github"></a>
+  <a href="https://github.com/PrashanthBandela/mqtt-jmeter-framework/actions/workflows/jmeter-tests.yml"><img alt="JMeter tests" src="https://github.com/PrashanthBandela/mqtt-jmeter-framework/actions/workflows/jmeter-tests.yml/badge.svg"></a>
+  <a href="https://prashanthbandela.github.io/mqtt-jmeter-framework/"><img alt="GitHub Pages report" src="https://img.shields.io/badge/GitHub%20Pages-Report-222?logo=github"></a>
 </p>
 
 <div align="center">
 
-### [View the live JMeter reports](https://prashanthbandela.github.io/jmeter-mqtt/)
+### [View the live JMeter reports](https://prashanthbandela.github.io/mqtt-jmeter-framework/)
 
 </div>
 
